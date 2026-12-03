@@ -134,7 +134,8 @@ export default function App(){
     (!bookmarkedOnly||!!bookmarks[keyFor(message)])
   ),[msgs,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks])
 
-  const run=(nextFiles:ChatFile[],nextIdentities:Record<string,string>)=>{
+  const run=(nextFiles:ChatFile[],nextIdentities:Record<string,string>,appendFiles?:ChatFile[])=>{
+    const appending=appendFiles!==undefined
     workerRef.current?.terminate()
     const worker=new ParseWorker()
     workerRef.current=worker
@@ -146,9 +147,9 @@ export default function App(){
       workerRef.current=null
       setBusy(false)
       const result=event.data
-      setRawMsgs(result.msgs)
-      setSources(result.sources)
-      setIssues(result.issues)
+      setRawMsgs(previous=>appending?[...previous,...result.msgs]:result.msgs)
+      setSources(previous=>appending?[...previous,...result.sources]:result.sources)
+      setIssues(previous=>appending?[...previous,...result.issues]:result.issues)
       setIdentities(nextIdentities)
       if(!result.msgs.length)setErr(result.issues.map(issue=>`${issue.name}: ${issue.error}`).join('\n')||'No messages were found in those files.')
     }
@@ -158,7 +159,7 @@ export default function App(){
       setBusy(false)
       setErr(`Could not parse the selected files: ${event.message}`)
     }
-    worker.postMessage(nextFiles)
+    worker.postMessage(appendFiles??nextFiles)
   }
 
   const onFiles=async(fileList:FileList|null,append=false)=>{
@@ -170,7 +171,7 @@ export default function App(){
         text:await file.text(),
         ts:file.lastModified
       })))
-      run(append?[...files,...added]:added,append?identities:{})
+      run(append?[...files,...added]:added,append?identities:{},append?added:undefined)
     }catch(error){
       setErr(`Could not read the selected file: ${(error as Error).message}`)
     }
