@@ -18,4 +18,12 @@ describe('parsers',()=>{
     const parsed=parseFileDetailed('a.txt','Export from WhatsApp\n05/01/26, 14:05 - Cara: hi\n05/01/26, 14:06 - Me: hey')
     expect(parsed.warnings).toEqual([{line:1,message:'Unrecognized text before the first chat message.'}])
   })
+  it('parses WhatsApp exports of at least 10 MiB',()=>{
+    const line=`05/01/26, 14:05 - Cara: ${'A'.repeat(60)}\n`
+    const text=line.repeat(Math.ceil(10*1024*1024/line.length))
+    const parsed=parseFile('large.txt',text)
+    expect(text.length).toBeGreaterThanOrEqual(10*1024*1024)
+    expect(parsed).toHaveLength(Math.ceil(10*1024*1024/line.length))
+    expect(parsed[0].sender).toBe('Cara')
+  })
 })

@@ -89,12 +89,12 @@ export default function App(){
 
   const stats=useMemo(()=>{
     if(!msgs.length)return null
-    const days=new Map<string,number>(),words=new Map<string,number>(),people=new Map<string,number>(),hours=new Array(24).fill(0)
+    const days=new Map<number,number>(),words=new Map<string,number>(),people=new Map<string,number>(),hours=new Array(24).fill(0)
     let responseGaps:number[]=[]
     const conversational=msgs.filter(m=>!m.system&&!m.overlapOf)
     conversational.forEach((m,index)=>{
       const date=new Date(m.ts)
-      const day=date.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:'numeric'})
+      const day=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime()
       days.set(day,(days.get(day)||0)+1)
       people.set(m.sender,(people.get(m.sender)||0)+1)
       hours[date.getHours()]++
@@ -110,9 +110,10 @@ export default function App(){
     responseGaps=responseGaps.sort((a,b)=>a-b)
     const midpoint=Math.floor(responseGaps.length/2)
     const median=responseGaps.length?(responseGaps.length%2?responseGaps[midpoint]:(responseGaps[midpoint-1]+responseGaps[midpoint])/2):undefined
+    const busiest=[...days].sort((a,b)=>b[1]-a[1])[0]
     return{
       count:conversational.length,
-      busiest:[...days].sort((a,b)=>b[1]-a[1])[0],
+      busiest:busiest?[new Date(busiest[0]).toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:'numeric'}),busiest[1]] as [string,number]:undefined,
       top:[...words].sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x[0]),
       people:[...people].sort((a,b)=>b[1]-a[1]),
       activeHour:hours.indexOf(Math.max(...hours)),

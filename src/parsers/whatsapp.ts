@@ -1,4 +1,5 @@
 import type {Msg,ParserPlugin} from '../lib/types'
+import {lines} from './lines'
 const LEAD='^[\\u200e\\u200f\\u202a-\\u202e\\ufeff]*\\[?'
 const TIME='(\\d{1,2}):(\\d{2})(?::(\\d{2}))?(?:\\s?([AaPp])\\.?[Mm]\\.?)?\\]?\\s*(?:[-–—]\\s*)?(.*)$'
 // day/month/year in any order of d/m, 2- or 4-digit year, separators / . -
@@ -19,18 +20,28 @@ export const whatsapp:ParserPlugin={
   name:'whatsapp',
   detect(f,t){
     if(!f.endsWith('.txt'))return false
-    const lines=t.replace(/\r/g,'').split('\n').filter(l=>l.trim()).slice(0,40)
-    return lines.filter(l=>matchLine(l)).length>=Math.min(2,lines.length)
+    let checked=0,matched=0
+    for(const line of lines(t)){
+      if(!line.trim())continue
+      checked++
+      if(matchLine(line))matched++
+      if(checked===40)break
+    }
+    return matched>=Math.min(2,checked)
   },
   diagnose(text){
-    const lines=text.replace(/^\ufeff/,'').replace(/\r/g,'').split('\n')
-    const firstMessage=lines.findIndex(line=>matchLine(line))
-    if(firstMessage<=0)return []
-    return lines.slice(0,firstMessage).flatMap((line,index)=>line.trim()?[{line:index+1,message:'Unrecognized text before the first chat message.'}]:[])
+    const warnings:{line:number;message:string}[]=[]
+    let lineNumber=0
+    for(const line of lines(text)){
+      lineNumber++
+      if(matchLine(line))break
+      if(line.trim())warnings.push({line:lineNumber,message:'Unrecognized text before the first chat message.'})
+    }
+    return warnings
   },
   parse(text){
     const raws:Raw[]=[]
-    for(const line of text.replace(/^\ufeff/,'').replace(/\r/g,'').split('\n')){
+    for(const line of lines(text)){
       const r=matchLine(line)
       if(r)raws.push(r);else if(raws.length)raws[raws.length-1].body+='\n'+line
     }

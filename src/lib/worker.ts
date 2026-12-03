@@ -8,22 +8,30 @@ onmessage=e=>{
   for(const file of files){
     try{
       const parsed=parseFileDetailed(file.name,file.text,file.ts)
-      const messages=parsed.messages.map((m,i)=>({
-        ...m,
-        id:`${file.id}:${m.id||i}`,
-        replyTo:m.replyTo?`${file.id}:${m.replyTo}`:undefined,
-        sourceId:file.id,
-        sourceName:file.name,
-        originalSender:m.sender
-      }))
-      const dates=messages.filter(m=>!m.system).map(m=>m.ts)
+      const messages=parsed.messages
+      let start=Infinity,end=-Infinity
+      const senders=new Set<string>()
+      for(let index=0;index<messages.length;index++){
+        const message=messages[index]
+        const originalId=message.id
+        message.id=`${file.id}:${originalId||index}`
+        message.replyTo=message.replyTo?`${file.id}:${message.replyTo}`:undefined
+        message.sourceId=file.id
+        message.sourceName=file.name
+        message.originalSender=message.sender
+        if(!message.system){
+          start=Math.min(start,message.ts)
+          end=Math.max(end,message.ts)
+          senders.add(message.sender)
+        }
+      }
       sources.push({
         id:file.id,
         name:file.name,
-        start:dates.length?dates.reduce((min,date)=>Math.min(min,date),Infinity):undefined,
-        end:dates.length?dates.reduce((max,date)=>Math.max(max,date),-Infinity):undefined,
+        start:start===Infinity?undefined:start,
+        end:end===-Infinity?undefined:end,
         messages:messages.length,
-        senders:[...new Set(messages.filter(m=>!m.system).map(m=>m.sender))],
+        senders:[...senders],
         warnings:parsed.warnings
       })
       for(const message of messages)msgs.push(message)
