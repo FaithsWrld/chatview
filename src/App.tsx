@@ -262,9 +262,10 @@ export default function App(){
     </main>)
 
   return(
-    <main className="grain min-h-screen p-4 sm:p-6 2xl:p-8">
+    <main className="grain min-h-screen p-4 sm:p-6 2xl:p-8 max-sm:overflow-hidden max-sm:p-0">
+      {(statsOpen||settingsOpen)&&<button aria-label="Close panel" className="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm sm:hidden" onClick={()=>{setStatsOpen(false);setSettingsOpen(false)}}/>}
       <div className="mx-auto grid max-w-[2200px] items-start gap-5 xl:grid-cols-[minmax(250px,0.8fr)_minmax(480px,1.6fr)_minmax(300px,0.9fr)] 2xl:grid-cols-[minmax(330px,1fr)_minmax(700px,2fr)_minmax(360px,1fr)]">
-        <aside id="stats-panel" className={`glass order-2 grid gap-5 p-5 xl:order-1 ${statsOpen?'max-sm:fixed max-sm:inset-3 max-sm:z-50 max-sm:overflow-y-auto max-sm:bg-[#131316]':''}`}>
+        <aside id="stats-panel" className={`glass order-2 grid gap-5 p-5 xl:order-1 ${statsOpen?'max-sm:fixed max-sm:inset-3 max-sm:z-50 max-sm:overflow-y-auto mobile-panel':'max-sm:hidden'}`}>
           <button className={`${statsOpen?'block':'hidden'} justify-self-end text-sm text-amber-300`} onClick={()=>setStatsOpen(false)}>Close stats ×</button>
           <section className="grid gap-3">
             <h2 className="text-xs uppercase tracking-widest text-white/50">Conversation stats</h2>
@@ -302,15 +303,15 @@ export default function App(){
         <Phone msgs={msgs} me={me} thr={thr} senders={senders} theme={theme} bubble={bubble} ov={ov} ai={ai} onOverride={onOverride}
           filterPerson={filterPerson} mediaOnly={mediaOnly} linksOnly={linksOnly} bookmarkedOnly={bookmarkedOnly} hideOverlaps={hideOverlaps} bookmarks={bookmarks} onBookmark={onBookmark}
           onOpenStats={()=>{
-            if(window.matchMedia('(max-width: 639px)').matches)setStatsOpen(true)
+            if(window.matchMedia('(max-width: 639px)').matches){setSettingsOpen(false);setStatsOpen(true)}
             else document.getElementById('stats-panel')?.scrollIntoView({behavior:'smooth',block:'start'})
           }}
           onOpenSettings={()=>{
-            if(window.matchMedia('(max-width: 639px)').matches)setSettingsOpen(true)
+            if(window.matchMedia('(max-width: 639px)').matches){setStatsOpen(false);setSettingsOpen(true)}
             else document.getElementById('settings-panel')?.scrollIntoView({behavior:'smooth',block:'start'})
           }}/>
 
-        <aside id="settings-panel" className={`glass order-3 grid gap-5 p-5 ${settingsOpen?'max-sm:fixed max-sm:inset-3 max-sm:z-50 max-sm:overflow-y-auto max-sm:bg-[#131316]':''}`}>
+        <aside id="settings-panel"         className={`glass order-3 grid gap-5 p-5 ${settingsOpen?'max-sm:fixed max-sm:inset-3 max-sm:z-50 max-sm:overflow-y-auto mobile-panel':'max-sm:hidden'}`}>
           <button className={`${settingsOpen?'block':'hidden'} justify-self-end text-sm text-amber-300`} onClick={()=>setSettingsOpen(false)}>Close settings ×</button>
           <section className="grid gap-3">
             <h2 className="text-xs uppercase tracking-widest text-white/50">Settings</h2>

@@ -9,8 +9,9 @@ Client-side viewer that renders exported chats (WhatsApp .txt Android/iOS, Teleg
 
 ## Live site
 The app is live at https://faithswrld.github.io/chatview/. GitHub Pages serves the
-single-file build from the repository root. On each push to `main`, GitHub Actions
-runs the tests and build, then updates the published `index.html`.
+build from the repository root, with the HTML entry point and hashed CSS/JavaScript
+assets served separately. On each push to `main`, GitHub Actions runs the tests and
+build, then updates `index.html` and the generated assets.
 
 ## Features
 - Select multiple WhatsApp `.txt` and Telegram `result.json` exports, or add more later, to combine them into one date-sorted timeline.

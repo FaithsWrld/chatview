@@ -105,7 +105,7 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
         <div className="flex justify-between px-8 pt-3 pb-1 text-xs" style={{background:P.bar,color:P.sub}}><span>9:41</span><span>5G ▮▮▮</span></div>
         <div className="flex items-center gap-2 px-4 py-2" style={{background:P.bar}}>
           <span className="flex-1 truncate font-semibold">{senders.filter(sender=>!me.includes(sender)).join(', ')||'Chat'}</span>
-          <input type="date" aria-label="Jump to date" onChange={event=>pickDate(event.target.value)} className="w-8 bg-transparent text-xs opacity-70" title="Jump to date"/>
+          <label className="date-jump" title="Jump to date"><span aria-hidden>🗓️</span><input type="date" aria-label="Jump to date" onChange={event=>pickDate(event.target.value)}/></label>
           <button aria-label="Search" title="Search" onClick={()=>setSOpen(open=>!open)}>🔍</button>
           <button aria-label="Conversation stats" title="Conversation stats" onClick={onOpenStats} className="rounded-md px-1 text-base leading-none">📊</button>
           <button aria-label="Settings" title="Settings" onClick={onOpenSettings} className="rounded-md px-1 text-lg leading-none">⚙</button>
@@ -149,8 +149,19 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
             })}
           </div>}
         </div>
-        <div aria-hidden className="absolute right-1 top-28 bottom-4 w-4 touch-none rounded-full bg-black/10" onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);scrub(event)}} onPointerMove={scrub}>
-          <div className="absolute left-0.5 h-8 w-3 rounded-full bg-amber-500/80" style={{top:`calc(${frac*100}% - ${frac*32}px)`}}/>
+        <div role="slider" aria-label="Conversation position" aria-orientation="vertical" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac*100)} aria-valuetext={`${Math.round(frac*100)}% through conversation`} tabIndex={visibleMsgs.length?0:-1}
+          className="conversation-scrubber absolute right-1 top-28 bottom-4 w-4 touch-none rounded-full"
+          onKeyDown={event=>{
+            const step=event.key==='PageUp'||event.key==='PageDown'?0.1:0.03
+            let next:number|undefined
+            if(event.key==='Home')next=0
+            else if(event.key==='End')next=1
+            else if(event.key==='ArrowDown'||event.key==='ArrowRight')next=Math.min(1,frac+step)
+            else if(event.key==='ArrowUp'||event.key==='ArrowLeft')next=Math.max(0,frac-step)
+            if(next!==undefined){event.preventDefault();v.scrollToIndex(Math.round(next*(visibleMsgs.length-1)),{align:'start'})}
+          }}
+          onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);scrub(event)}} onPointerMove={scrub}>
+          <div className="conversation-scrubber-thumb absolute left-0.5 h-8 w-3 rounded-full" style={{top:`calc(${frac*100}% - ${frac*32}px)`}}/>
         </div>
         {menuMsg&&<div className="absolute inset-0 z-30 grid items-end bg-black/50" onClick={()=>setMenu(null)}>
           <div className="grid gap-2 rounded-t-3xl p-4 text-sm" style={{background:P.bar}} onClick={event=>event.stopPropagation()}>

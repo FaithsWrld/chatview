@@ -28,9 +28,12 @@ jobs:
       - name: Publish site to the Pages branch
         run: |
           cp dist/dev.html index.html
+          mkdir -p assets
+          find assets -maxdepth 1 -type f \( -name 'dev-*.js' -o -name 'dev-*.css' \) -delete
+          cp -R dist/assets/. assets/
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html
+          git add index.html assets
           if git diff --cached --quiet; then
             echo "Built site is unchanged."
           else
