@@ -1,14 +1,35 @@
-import {parseFile} from '../parsers'
-import {detectReplies} from './replies'
-import type {Msg} from './types'
+import {parseFileDetailed} from '../parsers'
+import type {ChatFile, ImportIssue, Msg, SourceSummary} from './types'
 onmessage=e=>{
-  try{
-    const all:Msg[]=(e.data as {name:string;text:string;ts?:number}[]).flatMap(f=>parseFile(f.name,f.text,f.ts))
-    const seen=new Set<string>(),out:Msg[]=[]
-    for(const m of all){const k=`${m.ts}|${m.sender}|${m.text}`;if(seen.has(k))continue;seen.add(k);out.push(m)}
-    out.sort((a,b)=>a.ts-b.ts)
-    out.forEach((m,i)=>{if(!m.id)m.id='w'+i})
-    detectReplies(out)
-    postMessage({msgs:out,senders:[...new Set(out.filter(m=>!m.system).map(m=>m.sender))]})
-  }catch(err){postMessage({error:(err as Error).message})}
+  const files=e.data as ChatFile[]
+  const msgs:Msg[]=[]
+  const sources:SourceSummary[]=[]
+  const issues:ImportIssue[]=[]
+  for(const file of files){
+    try{
+      const parsed=parseFileDetailed(file.name,file.text,file.ts)
+      const messages=parsed.messages.map((m,i)=>({
+        ...m,
+        id:`${file.id}:${m.id||i}`,
+        replyTo:m.replyTo?`${file.id}:${m.replyTo}`:undefined,
+        sourceId:file.id,
+        sourceName:file.name,
+        originalSender:m.sender
+      }))
+      const dates=messages.filter(m=>!m.system).map(m=>m.ts)
+      sources.push({
+        id:file.id,
+        name:file.name,
+        start:dates.length?dates.reduce((min,date)=>Math.min(min,date),Infinity):undefined,
+        end:dates.length?dates.reduce((max,date)=>Math.max(max,date),-Infinity):undefined,
+        messages:messages.length,
+        senders:[...new Set(messages.filter(m=>!m.system).map(m=>m.sender))],
+        warnings:parsed.warnings
+      })
+      msgs.push(...messages)
+    }catch(error){
+      issues.push({id:file.id,name:file.name,error:error instanceof Error?error.message:String(error)})
+    }
+  }
+  postMessage({msgs,sources,issues})
 }

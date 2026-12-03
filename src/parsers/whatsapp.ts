@@ -22,6 +22,12 @@ export const whatsapp:ParserPlugin={
     const lines=t.replace(/\r/g,'').split('\n').filter(l=>l.trim()).slice(0,40)
     return lines.filter(l=>matchLine(l)).length>=Math.min(2,lines.length)
   },
+  diagnose(text){
+    const lines=text.replace(/^\ufeff/,'').replace(/\r/g,'').split('\n')
+    const firstMessage=lines.findIndex(line=>matchLine(line))
+    if(firstMessage<=0)return []
+    return lines.slice(0,firstMessage).flatMap((line,index)=>line.trim()?[{line:index+1,message:'Unrecognized text before the first chat message.'}]:[])
+  },
   parse(text){
     const raws:Raw[]=[]
     for(const line of text.replace(/^\ufeff/,'').replace(/\r/g,'').split('\n')){

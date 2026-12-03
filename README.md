@@ -12,11 +12,25 @@ The app is live at https://faithswrld.github.io/chatview/. GitHub Pages serves t
 single-file build from the repository root. On each push to `main`, GitHub Actions
 runs the tests and build, then updates the published `index.html`.
 
+## Features
+- Select multiple WhatsApp `.txt` and Telegram `result.json` exports, or add more later, to combine them into one date-sorted timeline.
+- In **Match people across exports**, choose the same person for renamed accounts. Each file’s first and last message dates show its timeline period; message bubbles keep the name used in that source.
+- Import results show each file’s message count and date range, report file-level parse errors, and flag unrecognized WhatsApp header lines with their line numbers.
+- Filter by person, media, links, or bookmarked messages. Search, jump to a date, and add bookmarks or notes from a message’s long-press menu.
+- Review conversation stats including busiest day, active hour, sender counts, and typical reply gaps.
+- Save a chat on this device only when you choose **Save on this device**. Saved chats can be reopened or deleted from the start screen.
+- Download a standalone HTML transcript or print a privacy-filtered transcript to PDF. Name and contact-detail redaction options apply to both.
+- The gear icon opens settings; on small screens it opens the settings panel over the chat.
+
+All chat parsing and ordinary features run locally in the browser. The optional AI-assist sends short message excerpts to Anthropic only when you explicitly click its action.
+
 ## Architecture
 - `src/parsers/` — plugin per format (`ParserPlugin`: detect + parse). Add Instagram/Messenger/Discord by registering in `parsers/index.ts`.
-- `src/lib/worker.ts` — parse → merge → dedupe (timestamp+sender+text) → sort → reply detection.
+- `src/lib/worker.ts` — parse each source and report per-file results; `src/lib/identity.ts` maps source-specific aliases, deduplicates, and merges identities.
 - `src/lib/replies.ts` — heuristics (tested in `replies.test.ts`).
-- `src/App.tsx` — upload screen, bento stats, virtualized phone chat.
+- `src/lib/store.ts` — browser-local IndexedDB for reply corrections, bookmarks, and explicitly saved chats.
+- `src/App.tsx` — import flow, source identity mapping, filters, stats, and export controls.
+- `src/Phone.tsx` — responsive, virtualized chat timeline with search and message actions.
 
 ## Reply-detection scoring
 Telegram replies use real `reply_to_message_id` (confidence 1.0). For WhatsApp, each message is scored against the last 25 messages from other senders (within 24h), capped to 0–1:

@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {parseFile} from './index'
+import {parseFile,parseFileDetailed} from './index'
 describe('parsers',()=>{
   it('handles BOM, en dash and 2-digit year',()=>{
     const r=parseFile('a.txt','\ufeff05/01/26, 14:05 – Cara: hi\n05/01/26, 14:06 – Me: hey\nmore');expect(r).toHaveLength(2);expect(r[1].text).toBe('hey\nmore')})
@@ -13,5 +13,9 @@ describe('parsers',()=>{
     expect(r.map(m=>m.sender)).toEqual(['System','Faith’s Wrld','Sora 🖤'])
     expect(r[0].system).toBe(true);expect(r[2].media).toBe(true);expect(r[2].text).toBe('Sticker')
     expect(new Date(r[0].ts).getDate()).toBe(27)
+  })
+  it('reports unrecognized WhatsApp export header lines',()=>{
+    const parsed=parseFileDetailed('a.txt','Export from WhatsApp\n05/01/26, 14:05 - Cara: hi\n05/01/26, 14:06 - Me: hey')
+    expect(parsed.warnings).toEqual([{line:1,message:'Unrecognized text before the first chat message.'}])
   })
 })

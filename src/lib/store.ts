@@ -1,10 +1,83 @@
-// Manual reply corrections, keyed by message fingerprint so they survive re-imports/merges.
-const open=()=>new Promise<IDBDatabase>((res,rej)=>{const r=indexedDB.open('chatview',1);r.onupgradeneeded=()=>r.result.createObjectStore('links');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})
-export async function loadLinks():Promise<Record<string,string|null>>{
-  try{const db=await open();return await new Promise(res=>{const o:Record<string,string|null>={};const c=db.transaction('links').objectStore('links').openCursor()
-    c.onsuccess=()=>{const cur=c.result;if(cur){o[cur.key as string]=cur.value;cur.continue()}else res(o)};c.onerror=()=>res(o)})}catch{return{}}
+import type {Bookmark, SavedChat} from './types'
+
+const open=()=>new Promise<IDBDatabase>((resolve,reject)=>{
+  const request=indexedDB.open('chatview',2)
+  request.onupgradeneeded=()=>{
+    const db=request.result
+    if(!db.objectStoreNames.contains('links'))db.createObjectStore('links')
+    if(!db.objectStoreNames.contains('bookmarks'))db.createObjectStore('bookmarks')
+    if(!db.objectStoreNames.contains('chats'))db.createObjectStore('chats',{keyPath:'id'})
+  }
+  request.onsuccess=()=>resolve(request.result)
+  request.onerror=()=>reject(request.error??new Error('Could not open local chat storage.'))
+  request.onblocked=()=>reject(new Error('Local chat storage is blocked by another open tab.'))
+})
+
+function readStore<T>(name:string):Promise<Record<string,T>>{
+  return open().then(db=>new Promise((resolve,reject)=>{
+    const result:Record<string,T>={}
+    const transaction=db.transaction(name,'readonly')
+    const cursor=transaction.objectStore(name).openCursor()
+    cursor.onsuccess=()=>{
+      const current=cursor.result
+      if(current){result[String(current.key)]=current.value as T;current.continue()}
+      else resolve(result)
+    }
+    cursor.onerror=()=>reject(cursor.error??new Error(`Could not read ${name}.`))
+    transaction.onabort=()=>reject(transaction.error??new Error(`Could not read ${name}.`))
+    transaction.oncomplete=()=>db.close()
+  }))
 }
-/** value: target fingerprint = relink, null = remove reply, undefined = reset to auto */
-export async function saveLink(key:string,v:string|null|undefined){
-  try{const db=await open();const s=db.transaction('links','readwrite').objectStore('links');v===undefined?s.delete(key):s.put(v,key)}catch{}
+
+function write<T>(storeName:string,key:string,value:T|undefined):Promise<void>{
+  return open().then(db=>new Promise((resolve,reject)=>{
+    const transaction=db.transaction(storeName,'readwrite')
+    const store=transaction.objectStore(storeName)
+    if(value===undefined)store.delete(key)
+    else store.put(value,key)
+    transaction.oncomplete=()=>{db.close();resolve()}
+    transaction.onerror=()=>reject(transaction.error??new Error(`Could not save to ${storeName}.`))
+    transaction.onabort=()=>reject(transaction.error??new Error(`Could not save to ${storeName}.`))
+  }))
+}
+
+export async function loadLinks():Promise<Record<string,string|null>>{
+  return readStore<string|null>('links')
+}
+
+export function saveLink(key:string,value:string|null|undefined):Promise<void>{
+  return write('links',key,value)
+}
+
+export async function loadBookmarks():Promise<Record<string,Bookmark>>{
+  return readStore<Bookmark>('bookmarks')
+}
+
+export function saveBookmark(key:string,value:Bookmark|undefined):Promise<void>{
+  return write('bookmarks',key,value)
+}
+
+export async function loadChats():Promise<SavedChat[]>{
+  const chats=await readStore<SavedChat>('chats')
+  return Object.values(chats).sort((a,b)=>b.savedAt-a.savedAt)
+}
+
+export function saveChat(chat:SavedChat):Promise<void>{
+  return open().then(db=>new Promise((resolve,reject)=>{
+    const transaction=db.transaction('chats','readwrite')
+    transaction.objectStore('chats').put(chat)
+    transaction.oncomplete=()=>{db.close();resolve()}
+    transaction.onerror=()=>reject(transaction.error??new Error('Could not save this chat on the device.'))
+    transaction.onabort=()=>reject(transaction.error??new Error('Could not save this chat on the device.'))
+  }))
+}
+
+export function deleteChat(id:string):Promise<void>{
+  return open().then(db=>new Promise((resolve,reject)=>{
+    const transaction=db.transaction('chats','readwrite')
+    transaction.objectStore('chats').delete(id)
+    transaction.oncomplete=()=>{db.close();resolve()}
+    transaction.onerror=()=>reject(transaction.error??new Error('Could not delete the saved chat.'))
+    transaction.onabort=()=>reject(transaction.error??new Error('Could not delete the saved chat.'))
+  }))
 }
