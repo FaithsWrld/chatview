@@ -26,7 +26,7 @@ onmessage=e=>{
         senders:[...new Set(messages.filter(m=>!m.system).map(m=>m.sender))],
         warnings:parsed.warnings
       })
-      msgs.push(...messages)
+      for(const message of messages)msgs.push(message)
     }catch(error){
       issues.push({id:file.id,name:file.name,error:error instanceof Error?error.message:String(error)})
     }
