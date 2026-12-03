@@ -29,7 +29,7 @@ function render(text:string,q:string){
 
 interface Props {
   msgs:Msg[]
-  me:string
+  me:string[]
   thr:number
   senders:string[]
   theme:Theme
@@ -41,13 +41,14 @@ interface Props {
   mediaOnly:boolean
   linksOnly:boolean
   bookmarkedOnly:boolean
+  hideOverlaps:boolean
   bookmarks:Record<string,Bookmark>
   onBookmark:(key:string,note:string|null)=>void
   onOpenStats:()=>void
   onOpenSettings:()=>void
 }
 
-export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,bookmarks,onBookmark,onOpenStats,onOpenSettings}:Props){
+export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks,onBookmark,onOpenStats,onOpenSettings}:Props){
   const P=PAL[theme],ref=useRef<HTMLDivElement>(null),timer=useRef<number>()
   const [flash,setFlash]=useState(''),[frac,setFrac]=useState(0),[q,setQ]=useState(''),[sOpen,setSOpen]=useState(false)
   const [pos,setPos]=useState(0),[menu,setMenu]=useState<string|null>(null),[picking,setPicking]=useState<string|null>(null),[noteDraft,setNoteDraft]=useState('')
@@ -56,8 +57,9 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
     (!filterPerson||message.sender===filterPerson)&&
     (!mediaOnly||!!message.media)&&
     (!linksOnly||HAS_LINK.test(message.text))&&
+    (!hideOverlaps||!message.overlapOf)&&
     (!bookmarkedOnly||!!bookmarks[fp(message)])
-  ),[msgs,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,bookmarks])
+  ),[msgs,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks])
   const visibleIdx=useMemo(()=>new Map(visibleMsgs.map((message,index)=>[message.id,index])),[visibleMsgs])
   const byFp=useMemo(()=>new Map(msgs.map((message,index)=>[fp(message),index])),[msgs])
   const matches=useMemo(()=>{const search=q.trim().toLowerCase();return search?visibleMsgs.flatMap((message,index)=>message.text.toLowerCase().includes(search)?[index]:[]):[]},[q,visibleMsgs])
@@ -102,7 +104,7 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
         <div className="absolute left-1/2 top-2 z-20 hidden h-7 w-28 -translate-x-1/2 rounded-full bg-black xl:block"/>
         <div className="flex justify-between px-8 pt-3 pb-1 text-xs" style={{background:P.bar,color:P.sub}}><span>9:41</span><span>5G ▮▮▮</span></div>
         <div className="flex items-center gap-2 px-4 py-2" style={{background:P.bar}}>
-          <span className="flex-1 truncate font-semibold">{senders.filter(sender=>sender!==me).join(', ')||'Chat'}</span>
+          <span className="flex-1 truncate font-semibold">{senders.filter(sender=>!me.includes(sender)).join(', ')||'Chat'}</span>
           <input type="date" aria-label="Jump to date" onChange={event=>pickDate(event.target.value)} className="w-8 bg-transparent text-xs opacity-70" title="Jump to date"/>
           <button aria-label="Search" title="Search" onClick={()=>setSOpen(open=>!open)}>🔍</button>
           <button aria-label="Conversation stats" title="Conversation stats" onClick={onOpenStats} className="rounded-md px-1 text-base leading-none">📊</button>
@@ -118,19 +120,20 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
           {!visibleMsgs.length?<p className="p-8 text-center text-sm opacity-60">No messages match these filters.</p>:
           <div style={{height:v.getTotalSize(),position:'relative'}}>
             {v.getVirtualItems().map(row=>{
-              const message=visibleMsgs[row.index],previous=visibleMsgs[row.index-1],mine=message.sender===me,newDay=!previous||day(previous.ts)!==day(message.ts)
+              const message=visibleMsgs[row.index],previous=visibleMsgs[row.index-1],mine=me.includes(message.sender),newDay=!previous||day(previous.ts)!==day(message.ts)
               const {t:quotedMessage,conf}=replyOf(message),low=!!quotedMessage&&conf<0.75
               const bookmarkKey=fp(message),bookmark=bookmarks[bookmarkKey],displayName=message.originalSender??message.sender
               return(
                 <div key={message.id} data-index={row.index} ref={v.measureElement} style={{position:'absolute',top:0,left:0,right:0,transform:`translateY(${row.start}px)`}}
                   onClick={()=>{if(picking&&picking!==message.id){const source=msgs[idx.get(picking)!];onOverride(fp(source),fp(message));setPicking(null)}}}>
                   {newDay&&<div className="my-2 text-center"><span className="rounded-full px-3 py-1 text-[11px]" style={{background:P.pill,color:P.sub}}>{day(message.ts)}</span></div>}
-                  {message.system?<div className="my-1 px-6 text-center text-[11px]" style={{color:P.sub}}>{message.text}</div>:
+                  {message.system?<div className="my-1 px-6 text-center text-[11px]" style={{color:P.sub}}>{message.overlapOf&&<span className="mr-1 text-amber-400" title={`Overlapping copy from ${message.sourceName??'another export'}`}>⧉</span>}{message.text}</div>:
                   <div className={`flex ${mine?'justify-end':'justify-start'} ${previous&&previous.sender===message.sender&&!newDay?'mt-0.5':'mt-2'}`}>
                     <div className={`max-w-[80%] select-none px-2.5 py-1.5 text-[14px] ${flash===message.id?'flash':''}`} style={bubbleStyle(bubble,theme,mine)}
                       onPointerDown={()=>{timer.current=window.setTimeout(()=>openMenu(message),500)}}
                       onPointerUp={()=>clearTimeout(timer.current)} onPointerLeave={()=>clearTimeout(timer.current)} onPointerMove={()=>clearTimeout(timer.current)}>
                       {(group||hasAliases)&&!mine&&<div className="text-xs font-semibold" style={{color:color(message.sender)}}>{displayName}</div>}
+                      {message.overlapOf&&<div className="mb-1 text-[10px] text-amber-300" title={`Also found in ${message.sourceName??'another export'}`}>Overlap copy{message.sourceName?` · ${message.sourceName}`:''}</div>}
                       {quotedMessage&&<button onClick={event=>{event.stopPropagation();jump(quotedMessage.id)}} aria-label="Jump to original message"
                         className={`mb-1 block w-full rounded-md border-l-4 bg-black/20 px-2 py-1 text-left text-xs ${low?'border-dotted':''}`} style={{borderColor:color(quotedMessage.sender)}}>
                         <div className="font-semibold" style={{color:color(quotedMessage.sender)}}>{quotedMessage.originalSender??quotedMessage.sender}</div><div className="truncate opacity-70">{quotedMessage.text.slice(0,80)}</div>

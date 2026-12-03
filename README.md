@@ -15,6 +15,8 @@ runs the tests and build, then updates the published `index.html`.
 ## Features
 - Select multiple WhatsApp `.txt` and Telegram `result.json` exports, or add more later, to combine them into one date-sorted timeline.
 - In **Match people across exports**, choose the same person for renamed accounts. Each file’s first and last message dates show its timeline period; message bubbles keep the name used in that source.
+- Select multiple people as “me” in settings to show their messages as outgoing.
+- Identical messages from different exports (same mapped person, exact text, exact timestamp) are marked as overlaps. Use **Hide overlapping copies** to remove the extra copies from the timeline and exports without deleting the imported messages.
 - Import results show each file’s message count and date range, report file-level parse errors, and flag unrecognized WhatsApp header lines with their line numbers.
 - Filter by person, media, links, or bookmarked messages. Search, jump to a date, and add bookmarks or notes from a message’s long-press menu.
 - Review conversation stats including busiest day, active hour, sender counts, and typical reply gaps.
@@ -26,7 +28,7 @@ All chat parsing and ordinary features run locally in the browser. The optional 
 
 ## Architecture
 - `src/parsers/` — plugin per format (`ParserPlugin`: detect + parse). Add Instagram/Messenger/Discord by registering in `parsers/index.ts`.
-- `src/lib/worker.ts` — parse each source and report per-file results; `src/lib/identity.ts` maps source-specific aliases, deduplicates, and merges identities.
+- `src/lib/worker.ts` — parse each source and report per-file results; `src/lib/identity.ts` maps source-specific aliases and marks exact overlapping messages.
 - `src/lib/replies.ts` — heuristics (tested in `replies.test.ts`).
 - `src/lib/store.ts` — browser-local IndexedDB for reply corrections, bookmarks, and explicitly saved chats.
 - `src/App.tsx` — import flow, source identity mapping, filters, stats, and export controls.

@@ -19,7 +19,7 @@ describe('cross-source identities',()=>{
     expect(messages.map(m=>m.originalSender)).toEqual(['Faithswrld','Shinn'])
   })
 
-  it('deduplicates matching messages after aliases are unified',()=>{
+  it('marks matching messages after aliases are unified without deleting either copy',()=>{
     const messages=applyIdentities([
       {...msg('a','whatsapp','Faithswrld',10),text:'hello'},
       {...msg('b','telegram','Shinn',10),text:'hello'}
@@ -27,6 +27,16 @@ describe('cross-source identities',()=>{
       [identityKey('whatsapp','Faithswrld')]: 'Faithswrld',
       [identityKey('telegram','Shinn')]: 'Faithswrld'
     })
-    expect(messages).toHaveLength(1)
+    expect(messages).toHaveLength(2)
+    expect(messages[0].overlapOf).toBeUndefined()
+    expect(messages[1].overlapOf).toBe('a')
+  })
+
+  it('does not mark identical text at different timestamps as an overlap',()=>{
+    const messages=applyIdentities([
+      {...msg('a','one','Faithswrld',10),text:'hello'},
+      {...msg('b','two','Faithswrld',11),text:'hello'}
+    ],{})
+    expect(messages.every(message=>message.overlapOf===undefined)).toBe(true)
   })
 })

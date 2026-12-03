@@ -30,7 +30,7 @@ interface WorkerResult {
 export default function App(){
   const [rawMsgs,setRawMsgs]=useState<Msg[]>([])
   const [senders,setSenders]=useState<string[]>([])
-  const [me,setMe]=useState('')
+  const [me,setMe]=useState<string[]>([])
   const [thr,setThr]=useState(0.55)
   const [err,setErr]=useState('')
   const [busy,setBusy]=useState(false)
@@ -51,6 +51,7 @@ export default function App(){
   const [mediaOnly,setMediaOnly]=useState(false)
   const [linksOnly,setLinksOnly]=useState(false)
   const [bookmarkedOnly,setBookmarkedOnly]=useState(false)
+  const [hideOverlaps,setHideOverlaps]=useState(false)
   const [hideNames,setHideNames]=useState(false)
   const [redactContacts,setRedactContacts]=useState(true)
   const [saveName,setSaveName]=useState('')
@@ -76,14 +77,17 @@ export default function App(){
   useEffect(()=>{
     const names=[...new Set(msgs.filter(m=>!m.system).map(m=>m.sender))]
     setSenders(names)
-    setMe(current=>names.includes(current)?current:(names[0]??''))
+    setMe(current=>{
+      const selected=current.filter(name=>names.includes(name))
+      return selected.length?selected:names.slice(0,1)
+    })
   },[msgs])
 
   const stats=useMemo(()=>{
     if(!msgs.length)return null
     const days=new Map<string,number>(),words=new Map<string,number>(),people=new Map<string,number>(),hours=new Array(24).fill(0)
     let responseGaps:number[]=[]
-    const conversational=msgs.filter(m=>!m.system)
+    const conversational=msgs.filter(m=>!m.system&&!m.overlapOf)
     conversational.forEach((m,index)=>{
       const date=new Date(m.ts)
       const day=date.toLocaleDateString([],{weekday:'short',day:'numeric',month:'short',year:'numeric'})
@@ -112,6 +116,8 @@ export default function App(){
     }
   },[msgs])
 
+  const overlapCount=useMemo(()=>msgs.filter(message=>message.overlapOf).length,[msgs])
+
   const effectiveIdentities=useMemo(()=>{
     const result=new Set<string>()
     rawMsgs.filter(m=>!m.system).forEach(m=>{
@@ -124,8 +130,9 @@ export default function App(){
     (!filterPerson||message.sender===filterPerson)&&
     (!mediaOnly||!!message.media)&&
     (!linksOnly||URL_RE.test(message.text))&&
+    (!hideOverlaps||!message.overlapOf)&&
     (!bookmarkedOnly||!!bookmarks[keyFor(message)])
-  ),[msgs,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,bookmarks])
+  ),[msgs,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks])
 
   const run=(nextFiles:ChatFile[],nextIdentities:Record<string,string>)=>{
     workerRef.current?.terminate()
@@ -193,7 +200,7 @@ export default function App(){
   const runAi=async()=>{
     setAiMsg('Sending short excerpts to Anthropic…')
     try{
-      const result=await aiAssist(key,msgs,thr)
+      const result=await aiAssist(key,msgs.filter(message=>!message.overlapOf),thr)
       setAi(result)
       setAiMsg(`Resolved ${result.size} ambiguous replies.`)
     }catch(error){setAiMsg((error as Error).message)}
@@ -286,12 +293,13 @@ export default function App(){
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={mediaOnly} onChange={event=>setMediaOnly(event.target.checked)}/>Media only</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={linksOnly} onChange={event=>setLinksOnly(event.target.checked)}/>Messages with links</label>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={bookmarkedOnly} onChange={event=>setBookmarkedOnly(event.target.checked)}/>Bookmarked only</label>
-            {(filterPerson||mediaOnly||linksOnly||bookmarkedOnly)&&<button className="text-left text-xs text-amber-300" onClick={()=>{setFilterPerson('');setMediaOnly(false);setLinksOnly(false);setBookmarkedOnly(false)}}>Clear filters</button>}
+            <label className={`flex items-center gap-2 text-sm ${overlapCount?'':'opacity-50'}`}><input type="checkbox" disabled={!overlapCount} checked={hideOverlaps} onChange={event=>setHideOverlaps(event.target.checked)}/>Hide overlapping copies ({overlapCount})</label>
+            {(filterPerson||mediaOnly||linksOnly||bookmarkedOnly||hideOverlaps)&&<button className="text-left text-xs text-amber-300" onClick={()=>{setFilterPerson('');setMediaOnly(false);setLinksOnly(false);setBookmarkedOnly(false);setHideOverlaps(false)}}>Clear filters</button>}
           </section>
         </aside>
 
         <Phone msgs={msgs} me={me} thr={thr} senders={senders} theme={theme} bubble={bubble} ov={ov} ai={ai} onOverride={onOverride}
-          filterPerson={filterPerson} mediaOnly={mediaOnly} linksOnly={linksOnly} bookmarkedOnly={bookmarkedOnly} bookmarks={bookmarks} onBookmark={onBookmark}
+          filterPerson={filterPerson} mediaOnly={mediaOnly} linksOnly={linksOnly} bookmarkedOnly={bookmarkedOnly} hideOverlaps={hideOverlaps} bookmarks={bookmarks} onBookmark={onBookmark}
           onOpenStats={()=>{
             if(window.matchMedia('(max-width: 639px)').matches)setStatsOpen(true)
             else document.getElementById('stats-panel')?.scrollIntoView({behavior:'smooth',block:'start'})
@@ -305,9 +313,10 @@ export default function App(){
           <button className={`${settingsOpen?'block':'hidden'} justify-self-end text-sm text-amber-300`} onClick={()=>setSettingsOpen(false)}>Close settings ×</button>
           <section className="grid gap-3">
             <h2 className="text-xs uppercase tracking-widest text-white/50">Settings</h2>
-            <label className="grid gap-1 text-sm">Which person is “me”?
-              <select value={me} onChange={event=>setMe(event.target.value)} className="rounded-lg bg-black/40 p-2">{senders.map(sender=><option key={sender}>{sender}</option>)}</select>
-            </label>
+            <fieldset className="grid gap-2 text-sm">
+              <legend>Which people are “me”?</legend>
+              {senders.map(sender=><label key={sender} className="flex items-center gap-2"><input type="checkbox" checked={me.includes(sender)} onChange={event=>setMe(current=>event.target.checked?[...current,sender]:current.filter(name=>name!==sender))}/>{sender}</label>)}
+            </fieldset>
             <label className="grid gap-1 text-sm">Reply confidence: {thr.toFixed(2)}
               <input type="range" min={0.2} max={1} step={0.05} value={thr} onChange={event=>setThr(+event.target.value)}/>
             </label>
@@ -339,7 +348,7 @@ export default function App(){
 
           <section className="grid gap-3 border-t border-white/10 pt-4">
             <h2 className="text-xs uppercase tracking-widest text-white/50">Imports</h2>
-            <p className="text-xs text-white/50">{sources.length} of {files.length} files parsed · {msgs.length} unique messages merged and sorted by date.</p>
+            <p className="text-xs text-white/50">{sources.length} of {files.length} files parsed · {stats?.count??0} unique messages · {overlapCount} overlapping copies detected.</p>
             {issues.map(issue=><p key={issue.id} role="alert" className="rounded-lg bg-rose-950/50 p-2 text-xs text-rose-200"><b>{issue.name}</b>: {issue.error}</p>)}
             <label className="cursor-pointer rounded-full py-2 text-center font-semibold text-black" style={{background:'#f59e0b'}}>{busy?'Parsing…':'Add more exports'}
               <input type="file" accept=".txt,.json" multiple hidden onChange={event=>{onFiles(event.target.files,true);event.target.value=''}}/>

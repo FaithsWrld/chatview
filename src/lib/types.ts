@@ -11,6 +11,7 @@ export interface Msg {
   sourceId?: string
   sourceName?: string
   originalSender?: string
+  overlapOf?: string
 }
 
 /** baseTs = file's last-modified time, used only for undated formats. */
