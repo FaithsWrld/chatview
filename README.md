@@ -8,7 +8,7 @@ Client-side viewer that renders exported chats (WhatsApp .txt Android/iOS, Teleg
     npm run build
 
 ## Live site
-The app is deployed to GitHub Pages at https://faithswrl.github.io/chatview/.
+The app is deployed to GitHub Pages at https://faithswrld.github.io/chatview/.
 GitHub Actions builds and deploys each push to `main`. In the repository settings,
 set **Pages → Build and deployment → Source** to **GitHub Actions**.
 
