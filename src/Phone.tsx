@@ -43,10 +43,11 @@ interface Props {
   bookmarkedOnly:boolean
   bookmarks:Record<string,Bookmark>
   onBookmark:(key:string,note:string|null)=>void
+  onOpenStats:()=>void
   onOpenSettings:()=>void
 }
 
-export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,bookmarks,onBookmark,onOpenSettings}:Props){
+export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,bookmarks,onBookmark,onOpenStats,onOpenSettings}:Props){
   const P=PAL[theme],ref=useRef<HTMLDivElement>(null),timer=useRef<number>()
   const [flash,setFlash]=useState(''),[frac,setFrac]=useState(0),[q,setQ]=useState(''),[sOpen,setSOpen]=useState(false)
   const [pos,setPos]=useState(0),[menu,setMenu]=useState<string|null>(null),[picking,setPicking]=useState<string|null>(null),[noteDraft,setNoteDraft]=useState('')
@@ -104,6 +105,7 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
           <span className="flex-1 truncate font-semibold">{senders.filter(sender=>sender!==me).join(', ')||'Chat'}</span>
           <input type="date" aria-label="Jump to date" onChange={event=>pickDate(event.target.value)} className="w-8 bg-transparent text-xs opacity-70" title="Jump to date"/>
           <button aria-label="Search" title="Search" onClick={()=>setSOpen(open=>!open)}>🔍</button>
+          <button aria-label="Conversation stats" title="Conversation stats" onClick={onOpenStats} className="rounded-md px-1 text-base leading-none">📊</button>
           <button aria-label="Settings" title="Settings" onClick={onOpenSettings} className="rounded-md px-1 text-lg leading-none">⚙</button>
         </div>
         {sOpen&&<div className="flex items-center gap-2 px-3 py-1.5 text-sm" style={{background:P.bar}}>

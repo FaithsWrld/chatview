@@ -20,7 +20,7 @@ runs the tests and build, then updates the published `index.html`.
 - Review conversation stats including busiest day, active hour, sender counts, and typical reply gaps.
 - Save a chat on this device only when you choose **Save on this device**. Saved chats can be reopened or deleted from the start screen.
 - Download a standalone HTML transcript or print a privacy-filtered transcript to PDF. Name and contact-detail redaction options apply to both.
-- The gear icon opens settings; on small screens it opens the settings panel over the chat.
+- The gear icon opens settings, and the chart icon opens stats and filters; on small screens both panels open over the chat.
 
 All chat parsing and ordinary features run locally in the browser. The optional AI-assist sends short message excerpts to Anthropic only when you explicitly click its action.
 
