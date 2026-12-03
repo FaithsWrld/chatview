@@ -14,4 +14,13 @@ describe('detectReplies',()=>{
     const a=[m('1','A','meet at the station',0),m('2','A','x',1),m('3','B','"meet at the station" works for me',2)]
     detectReplies(a);expect(a[2].replyConf).toBeGreaterThan(0.8)
   })
+  it('does not infer replies for overlapping copies',()=>{
+    const question=m('1','A','Did you book the train tickets for Friday?',0)
+    const answer=m('2','B','Yes, booked the train tickets for Friday',1)
+    const duplicate={...m('3','B',answer.text,1),overlapOf:answer.id}
+    const a=[question,answer,duplicate]
+    detectReplies(a)
+    expect(answer.replyTo).toBe('1')
+    expect(duplicate.replyTo).toBeUndefined()
+  })
 })
