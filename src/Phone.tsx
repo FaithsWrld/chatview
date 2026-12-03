@@ -104,13 +104,13 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
         <div className="absolute left-1/2 top-2 z-20 hidden h-7 w-28 -translate-x-1/2 rounded-full bg-black xl:block"/>
         <div className="flex justify-between px-8 pt-3 pb-1 text-xs" style={{background:P.bar,color:P.sub}}><span>9:41</span><span>5G ▮▮▮</span></div>
         <div className="flex items-center gap-2 px-4 py-2" style={{background:P.bar}}>
-          <span className="flex-1 truncate font-semibold">{senders.filter(sender=>!me.includes(sender)).join(', ')||'Chat'}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{senders.filter(sender=>!me.includes(sender)).join(', ')||'Chat'}</span>
           <label className="date-jump" title="Jump to date"><span aria-hidden>🗓️</span><input type="date" aria-label="Jump to date" onChange={event=>pickDate(event.target.value)}/></label>
-          <button aria-label="Search" title="Search" onClick={()=>setSOpen(open=>!open)}>🔍</button>
-          <button aria-label="Conversation stats" title="Conversation stats" onClick={onOpenStats} className="rounded-md px-1 text-base leading-none">📊</button>
-          <button aria-label="Settings" title="Settings" onClick={onOpenSettings} className="rounded-md px-1 text-lg leading-none">⚙</button>
+          <button className="header-action" aria-label="Search" aria-expanded={sOpen} aria-controls="message-search" title="Search" onClick={()=>setSOpen(open=>!open)}>🔍</button>
+          <button className="header-action" aria-label="Conversation stats" title="Conversation stats" onClick={onOpenStats}>📊</button>
+          <button className="header-action" aria-label="Settings" title="Settings" onClick={onOpenSettings}>⚙</button>
         </div>
-        {sOpen&&<div className="flex items-center gap-2 px-3 py-1.5 text-sm" style={{background:P.bar}}>
+        {sOpen&&<div id="message-search" className="flex items-center gap-2 px-3 py-1.5 text-sm" style={{background:P.bar}}>
           <input autoFocus value={q} onChange={event=>{setQ(event.target.value);setPos(0)}} placeholder="Search messages" className="flex-1 rounded-md bg-black/20 px-2 py-1 outline-none"/>
           <span className="text-xs" style={{color:P.sub}}>{matches.length?`${pos+1}/${matches.length}`:'0'}</span>
           <button aria-label="Previous match" onClick={()=>go(-1)}>▲</button><button aria-label="Next match" onClick={()=>go(1)}>▼</button>
