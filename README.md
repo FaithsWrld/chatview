@@ -7,6 +7,11 @@ Client-side viewer that renders exported chats (WhatsApp .txt Android/iOS, Teleg
     npm test         # reply-detection unit tests
     npm run build
 
+## Live site
+The app is deployed to GitHub Pages at https://faithswrl.github.io/chatview/.
+GitHub Actions builds and deploys each push to `main`. In the repository settings,
+set **Pages → Build and deployment → Source** to **GitHub Actions**.
+
 ## Architecture
 - `src/parsers/` — plugin per format (`ParserPlugin`: detect + parse). Add Instagram/Messenger/Discord by registering in `parsers/index.ts`.
 - `src/lib/worker.ts` — parse → merge → dedupe (timestamp+sender+text) → sort → reply detection.
