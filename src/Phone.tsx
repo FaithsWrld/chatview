@@ -1,7 +1,7 @@
-import {useMemo,useRef,useState} from 'react'
+import {useEffect,useMemo,useRef,useState} from 'react'
 import {motion} from 'framer-motion'
 import {useVirtualizer} from '@tanstack/react-virtual'
-import type {Bookmark,Msg} from './lib/types'
+import type {Bookmark,Msg,TimelineMarker} from './lib/types'
 
 export const fp=(m:Msg)=>`${m.ts}|${m.originalSender??m.sender}|${m.text.slice(0,40)}`
 export type Theme='dark'|'light'
@@ -44,14 +44,17 @@ interface Props {
   hideOverlaps:boolean
   bookmarks:Record<string,Bookmark>
   onBookmark:(key:string,note:string|null)=>void
+  markers:Record<string,TimelineMarker>
+  onMarker:(key:string,label:string|null)=>void
   onOpenStats:()=>void
   onOpenSettings:()=>void
 }
 
-export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks,onBookmark,onOpenStats,onOpenSettings}:Props){
+export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks,onBookmark,markers,onMarker,onOpenStats,onOpenSettings}:Props){
   const P=PAL[theme],ref=useRef<HTMLDivElement>(null),timer=useRef<number>()
   const [flash,setFlash]=useState(''),[frac,setFrac]=useState(0),[q,setQ]=useState(''),[sOpen,setSOpen]=useState(false)
   const [pos,setPos]=useState(0),[menu,setMenu]=useState<string|null>(null),[picking,setPicking]=useState<string|null>(null),[noteDraft,setNoteDraft]=useState('')
+  const [markerOpen,setMarkerOpen]=useState(false),[storyOpen,setStoryOpen]=useState(false),[storyIndex,setStoryIndex]=useState(0)
   const idx=useMemo(()=>new Map(msgs.map((message,index)=>[message.id,index])),[msgs])
   const visibleMsgs=useMemo(()=>msgs.filter(message=>
     (!filterPerson||message.sender===filterPerson)&&
@@ -61,6 +64,15 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
     (!bookmarkedOnly||!!bookmarks[fp(message)])
   ),[msgs,filterPerson,mediaOnly,linksOnly,bookmarkedOnly,hideOverlaps,bookmarks])
   const visibleIdx=useMemo(()=>new Map(visibleMsgs.map((message,index)=>[message.id,index])),[visibleMsgs])
+  useEffect(()=>{
+    if(!storyOpen||!visibleMsgs.length)return
+    const storyMessages=visibleMsgs.filter(message=>!message.system)
+    if(storyIndex>=storyMessages.length){setStoryOpen(false);return}
+    const interval=window.setInterval(()=>{
+      setStoryIndex(index=>index+1)
+    },4000)
+    return ()=>window.clearInterval(interval)
+  },[storyOpen,storyIndex,visibleMsgs])
   const byFp=useMemo(()=>new Map(msgs.map((message,index)=>[fp(message),index])),[msgs])
   const matches=useMemo(()=>{const search=q.trim().toLowerCase();return search?visibleMsgs.flatMap((message,index)=>message.text.toLowerCase().includes(search)?[index]:[]):[]},[q,visibleMsgs])
   const group=senders.length>2
@@ -96,6 +108,8 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
     setMenu(message.id)
   }
   const menuMsg=menu!=null?msgs[idx.get(menu)!]:undefined
+  const storyMessages=visibleMsgs.filter(message=>!message.system)
+  const storyMessage=storyMessages[storyIndex]
 
   return(
     <motion.div initial={{scale:.98,opacity:0}} animate={{scale:1,opacity:1}} transition={{type:'spring',stiffness:140,damping:16}}
@@ -106,6 +120,8 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
         <div className="flex items-center gap-2 px-4 py-2" style={{background:P.bar}}>
           <span className="min-w-0 flex-1 truncate font-semibold">{senders.filter(sender=>!me.includes(sender)).join(', ')||'Chat'}</span>
           <label className="date-jump" title="Jump to date"><span aria-hidden>🗓️</span><input type="date" aria-label="Jump to date" onChange={event=>pickDate(event.target.value)}/></label>
+          <button className="header-action" aria-label="Timeline markers" aria-expanded={markerOpen} title="Timeline markers" onClick={()=>setMarkerOpen(open=>!open)}>📍</button>
+          <button className="header-action" aria-label="Play conversation story" title="Play conversation story" onClick={()=>{setStoryIndex(0);setStoryOpen(true)}}>▶</button>
           <button className="header-action" aria-label="Search" aria-expanded={sOpen} aria-controls="message-search" title="Search" onClick={()=>setSOpen(open=>!open)}>🔍</button>
           <button className="header-action" aria-label="Conversation stats" title="Conversation stats" onClick={onOpenStats}>📊</button>
           <button className="header-action" aria-label="Settings" title="Settings" onClick={onOpenSettings}>⚙</button>
@@ -114,6 +130,22 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
           <input autoFocus value={q} onChange={event=>{setQ(event.target.value);setPos(0)}} placeholder="Search messages" className="flex-1 rounded-md bg-black/20 px-2 py-1 outline-none"/>
           <span className="text-xs" style={{color:P.sub}}>{matches.length?`${pos+1}/${matches.length}`:'0'}</span>
           <button aria-label="Previous match" onClick={()=>go(-1)}>▲</button><button aria-label="Next match" onClick={()=>go(1)}>▼</button>
+        </div>}
+        {markerOpen&&<div className="grid max-h-40 gap-1 overflow-y-auto px-3 py-2 text-sm" style={{background:P.bar}}>
+          {Object.entries(markers).sort(([,a],[,b])=>a.ts-b.ts).map(([key,marker])=><div key={key} className="flex items-center gap-2">
+            <button className="flex-1 truncate text-left" onClick={()=>{
+              const messageIndex=byFp.get(marker.messageKey)
+              if(messageIndex!=null){
+                const visibleIndex=visibleIdx.get(msgs[messageIndex].id)
+                if(visibleIndex!=null)v.scrollToIndex(visibleIndex,{align:'center',behavior:'smooth'})
+                setFlash(msgs[messageIndex].id)
+                setTimeout(()=>setFlash(''),1300)
+              }
+              setMarkerOpen(false)
+            }}>{marker.label}<span className="ml-2 text-xs opacity-50">{new Date(marker.ts).toLocaleDateString()}</span></button>
+            <button aria-label={`Remove ${marker.label}`} className="px-2 text-rose-300" onClick={()=>onMarker(key,null)}>×</button>
+          </div>)}
+          {!Object.keys(markers).length&&<p className="text-xs opacity-60">Long-press a message to add a marker.</p>}
         </div>}
         {picking&&<div className="flex justify-between bg-amber-500 px-3 py-1.5 text-xs text-black">Tap the message it replies to<button onClick={()=>setPicking(null)}>Cancel</button></div>}
         <div ref={ref} onScroll={event=>{const el=event.currentTarget;setFrac(el.scrollTop/Math.max(1,el.scrollHeight-el.clientHeight))}} className="flex-1 overflow-auto px-2 pr-5">
@@ -168,12 +200,45 @@ export default function Phone({msgs,me,thr,senders,theme,bubble,ov,ai,onOverride
             <button className="py-2" onClick={()=>{setPicking(menuMsg.id);setMenu(null)}}>Choose / change original…</button>
             <button className="py-2" onClick={()=>{onOverride(fp(menuMsg),null);setMenu(null)}}>Remove reply</button>
             <button className="py-2" onClick={()=>{onOverride(fp(menuMsg),undefined);setMenu(null)}}>Reset to automatic</button>
+            <button className="py-2" onClick={()=>{
+              const existing=markers[fp(menuMsg)]
+              const label=window.prompt(existing?'Rename timeline marker':'Add timeline marker name',existing?.label??'')
+              if(label?.trim()){onMarker(fp(menuMsg),label.trim());setMenu(null)}
+              else if(label===''&&existing){onMarker(fp(menuMsg),null)}
+              setMenu(null)
+            }}>{markers[fp(menuMsg)]?'Rename timeline marker':'Add timeline marker'}</button>
             <label className="grid gap-1 text-xs">Bookmark note
               <textarea value={noteDraft} onChange={event=>setNoteDraft(event.target.value)} rows={2} placeholder="Add a note (optional)" className="rounded-lg bg-black/30 p-2 text-sm"/>
             </label>
             <button className="rounded-lg bg-amber-500 py-2 font-semibold text-black" onClick={()=>{onBookmark(fp(menuMsg),noteDraft);setMenu(null)}}>Save bookmark / note</button>
             {bookmarks[fp(menuMsg)]&&<button className="py-1 text-rose-300" onClick={()=>{onBookmark(fp(menuMsg),null);setMenu(null)}}>Remove bookmark</button>}
             <button className="py-2 opacity-60" onClick={()=>setMenu(null)}>Cancel</button>
+          </div>
+        </div>}
+        {storyOpen&&storyMessage&&<div className="absolute inset-0 z-40 flex flex-col bg-black/95 p-5" onClick={event=>{
+          if((event.target as HTMLElement).closest('[data-story-close]'))return
+          setStoryIndex(index=>index+1>=storyMessages.length?index:index+1)
+        }}>
+          <div className="flex gap-1" aria-label="Story progress">
+            {storyMessages.slice(0,Math.min(20,storyMessages.length)).map((message,index)=><div key={message.id} className="h-1 flex-1 overflow-hidden rounded-full bg-white/20">
+              <div className="h-full bg-amber-400" style={{width:index<storyIndex?'100%':index===storyIndex?'100%':'0%',transition:'width 4s linear'}}/>
+            </div>)}
+          </div>
+          <div className="mt-4 flex items-center justify-between">
+            <span className="text-xs text-white/50">{day(storyMessage.ts)} · {hhmm(storyMessage.ts)}</span>
+            <button data-story-close aria-label="Close story" className="grid h-9 w-9 place-items-center rounded-full bg-white/10" onClick={()=>setStoryOpen(false)}>×</button>
+          </div>
+          <div className="grid flex-1 place-items-center">
+            <div className="max-w-[85%] rounded-2xl px-5 py-4 text-lg leading-relaxed shadow-xl"
+              style={bubbleStyle(bubble,theme,me.includes(storyMessage.sender))}>
+              <div className="mb-2 text-xs font-semibold opacity-70">{storyMessage.originalSender??storyMessage.sender}</div>
+              {render(storyMessage.text,'')}
+            </div>
+          </div>
+          <div className="flex justify-between text-xs text-white/40">
+            <button onClick={event=>{event.stopPropagation();setStoryIndex(index=>Math.max(0,index-1))}}>Previous</button>
+            <span>{storyIndex+1} / {storyMessages.length}</span>
+            <button onClick={event=>{event.stopPropagation();setStoryIndex(index=>index+1>=storyMessages.length?0:index+1)}}>Next</button>
           </div>
         </div>}
       </div>

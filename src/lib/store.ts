@@ -1,12 +1,13 @@
-import type {Bookmark, SavedChat} from './types'
+import type {Bookmark, SavedChat, TimelineMarker} from './types'
 
 const open=()=>new Promise<IDBDatabase>((resolve,reject)=>{
-  const request=indexedDB.open('chatview',2)
+  const request=indexedDB.open('chatview',3)
   request.onupgradeneeded=()=>{
     const db=request.result
     if(!db.objectStoreNames.contains('links'))db.createObjectStore('links')
     if(!db.objectStoreNames.contains('bookmarks'))db.createObjectStore('bookmarks')
     if(!db.objectStoreNames.contains('chats'))db.createObjectStore('chats',{keyPath:'id'})
+    if(!db.objectStoreNames.contains('markers'))db.createObjectStore('markers')
   }
   request.onsuccess=()=>resolve(request.result)
   request.onerror=()=>reject(request.error??new Error('Could not open local chat storage.'))
@@ -51,6 +52,14 @@ export function saveLink(key:string,value:string|null|undefined):Promise<void>{
 
 export async function loadBookmarks():Promise<Record<string,Bookmark>>{
   return readStore<Bookmark>('bookmarks')
+}
+
+export async function loadMarkers():Promise<Record<string,TimelineMarker>>{
+  return readStore<TimelineMarker>('markers')
+}
+
+export function saveMarker(key:string,value:TimelineMarker|undefined):Promise<void>{
+  return write('markers',key,value)
 }
 
 export function saveBookmark(key:string,value:Bookmark|undefined):Promise<void>{

@@ -1,11 +1,11 @@
 import {useEffect,useMemo,useRef,useState} from 'react'
 import {motion} from 'framer-motion'
-import type {Bookmark,ChatFile,ImportIssue,Msg,SavedChat,SourceSummary} from './lib/types'
+import type {Bookmark,ChatFile,ImportIssue,Msg,SavedChat,SourceSummary,TimelineMarker} from './lib/types'
 import {DEMO} from './lib/demo'
 import ParseWorker from './lib/worker?worker&inline'
 import Phone,{type Theme,type Bubble} from './Phone'
-import {loadBookmarks,loadChats,loadLinks,saveBookmark,saveChat,saveLink,deleteChat} from './lib/store'
-import {aiAssist} from './lib/ai'
+import {loadBookmarks,loadChats,loadLinks,loadMarkers,saveBookmark,saveChat,saveLink,saveMarker,deleteChat} from './lib/store'
+import {aiAssist,aiSummary} from './lib/ai'
 import {applyIdentities,identityKey,sourceDateLabel} from './lib/identity'
 import {downloadExport,printExport} from './lib/export'
 import {detectReplies} from './lib/replies'
@@ -41,6 +41,9 @@ export default function App(){
   const [aiOn,setAiOn]=useState(false)
   const [key,setKey]=useState(()=>localStorage.getItem('chatview.aikey')??'')
   const [aiMsg,setAiMsg]=useState('')
+  const [summary,setSummary]=useState('')
+  const [summaryMsg,setSummaryMsg]=useState('')
+  const [markers,setMarkers]=useState<Record<string,TimelineMarker>>({})
   const [files,setFiles]=useState<ChatFile[]>([])
   const [sources,setSources]=useState<SourceSummary[]>([])
   const [issues,setIssues]=useState<ImportIssue[]>([])
@@ -61,10 +64,11 @@ export default function App(){
   const workerRef=useRef<Worker|null>(null)
 
   useEffect(()=>{
-    Promise.all([loadLinks(),loadBookmarks(),loadChats()]).then(([links,savedMarks,chats])=>{
+    Promise.all([loadLinks(),loadBookmarks(),loadChats(),loadMarkers()]).then(([links,savedMarks,chats,savedMarkers])=>{
       setOv(links)
       setBookmarks(savedMarks)
       setSavedChats(chats)
+      setMarkers(savedMarkers)
     }).catch(error=>setStorageMessage((error as Error).message))
   },[])
 
@@ -198,6 +202,23 @@ export default function App(){
     saveBookmark(fingerprint,value).catch(error=>setStorageMessage((error as Error).message))
   }
 
+  const onMarker=(fingerprint:string,label:string|null)=>{
+    if(label===null){
+      setMarkers(previous=>{
+        const next={...previous}
+        delete next[fingerprint]
+        return next
+      })
+      saveMarker(fingerprint,undefined).catch(error=>setStorageMessage((error as Error).message))
+      return
+    }
+    const message=msgs.find(item=>keyFor(item)===fingerprint)
+    if(!message)return
+    const marker:TimelineMarker={label:label.trim(),ts:message.ts,messageKey:fingerprint,updatedAt:Date.now()}
+    setMarkers(previous=>({...previous,[fingerprint]:marker}))
+    saveMarker(fingerprint,marker).catch(error=>setStorageMessage((error as Error).message))
+  }
+
   const runAi=async()=>{
     setAiMsg('Sending short excerpts to Anthropic…')
     try{
@@ -205,6 +226,15 @@ export default function App(){
       setAi(result)
       setAiMsg(`Resolved ${result.size} ambiguous replies.`)
     }catch(error){setAiMsg((error as Error).message)}
+  }
+
+  const runSummary=async()=>{
+    setSummaryMsg('Creating conversation summary…')
+    try{
+      const result=await aiSummary(key,msgs)
+      setSummary(result)
+      setSummaryMsg('Summary ready.')
+    }catch(error){setSummaryMsg((error as Error).message)}
   }
 
   const setIdentity=(sourceId:string,sender:string,person:string)=>{
@@ -298,10 +328,21 @@ export default function App(){
             <label className={`flex items-center gap-2 text-sm ${overlapCount?'':'opacity-50'}`}><input type="checkbox" disabled={!overlapCount} checked={hideOverlaps} onChange={event=>setHideOverlaps(event.target.checked)}/>Hide overlapping copies ({overlapCount})</label>
             {(filterPerson||mediaOnly||linksOnly||bookmarkedOnly||hideOverlaps)&&<button className="text-left text-xs text-amber-300" onClick={()=>{setFilterPerson('');setMediaOnly(false);setLinksOnly(false);setBookmarkedOnly(false);setHideOverlaps(false)}}>Clear filters</button>}
           </section>
+
+          <section className="grid gap-3 border-t border-white/10 pt-4">
+            <h2 className="text-xs uppercase tracking-widest text-white/50">Timeline markers</h2>
+            {Object.entries(markers).sort(([,a],[,b])=>a.ts-b.ts).map(([key,marker])=><div key={key} className="flex items-start gap-2 text-sm">
+              <span className="mt-1 text-amber-400">●</span>
+              <div className="min-w-0 flex-1"><b className="block truncate">{marker.label}</b><span className="text-xs text-white/50">{new Date(marker.ts).toLocaleString()}</span></div>
+              <button aria-label={`Remove ${marker.label}`} className="text-xs text-rose-300" onClick={()=>onMarker(key,null)}>Remove</button>
+            </div>)}
+            {!Object.keys(markers).length&&<p className="text-xs text-white/50">Long-press a message to mark an important moment.</p>}
+          </section>
         </aside>
 
         <Phone msgs={msgs} me={me} thr={thr} senders={senders} theme={theme} bubble={bubble} ov={ov} ai={ai} onOverride={onOverride}
           filterPerson={filterPerson} mediaOnly={mediaOnly} linksOnly={linksOnly} bookmarkedOnly={bookmarkedOnly} hideOverlaps={hideOverlaps} bookmarks={bookmarks} onBookmark={onBookmark}
+          markers={markers} onMarker={onMarker}
           onOpenStats={()=>{
             if(window.matchMedia('(max-width: 639px)').matches){setSettingsOpen(false);setStatsOpen(true)}
             else document.getElementById('stats-panel')?.scrollIntoView({behavior:'smooth',block:'start'})
@@ -375,7 +416,13 @@ export default function App(){
               <p className="text-amber-300">When you click resolve, short excerpts of ambiguous messages are sent to Anthropic using your key. The key stays in this browser.</p>
               <input type="password" value={key} placeholder="Anthropic API key" onChange={event=>{setKey(event.target.value);localStorage.setItem('chatview.aikey',event.target.value)}} className="rounded-lg bg-black/40 p-2"/>
               <button disabled={!key} onClick={runAi} className="rounded-full border border-white/20 py-2 disabled:opacity-40">Resolve ambiguous replies</button>
+              <button disabled={!key} onClick={runSummary} className="rounded-full border border-amber-400/40 py-2 text-amber-200 disabled:opacity-40">Create conversation summary</button>
+              {summary&&<article className="grid gap-2 rounded-xl bg-black/25 p-3 text-sm leading-relaxed">
+                <h3 className="text-xs font-semibold uppercase tracking-widest text-amber-300">Conversation summary</h3>
+                <p className="whitespace-pre-wrap">{summary}</p>
+              </article>}
               <span role="status">{aiMsg}</span>
+              <span role="status">{summaryMsg}</span>
             </div>}
           </section>
           {storageMessage&&<p role="status" className="text-xs text-amber-200">{storageMessage}</p>}

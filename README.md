@@ -21,6 +21,8 @@ build, then updates `index.html` and the generated assets.
 - Import results show each file’s message count and date range, report file-level parse errors, and flag unrecognized WhatsApp header lines with their line numbers.
 - Filter by person, media, links, or bookmarked messages. Search, jump to a date, and add bookmarks or notes from a message’s long-press menu.
 - Review conversation stats including busiest day, active hour, sender counts, and typical reply gaps.
+- Long-press a message to add timeline markers, then use the pin menu to jump back to important moments.
+- Play the chat as a story-style, 4-second-per-message walkthrough using the play button.
 - Save a chat on this device only when you choose **Save on this device**. Saved chats can be reopened or deleted from the start screen.
 - Download a standalone HTML transcript or print a privacy-filtered transcript to PDF. Name and contact-detail redaction options apply to both.
 - The gear icon opens settings, and the chart icon opens stats and filters; on small screens both panels open over the chat.
@@ -51,3 +53,4 @@ The best candidate above 0.2 is stored; a quote renders only if confidence ≥ t
 - Search (🔍) highlights matches with ▲▼ navigation; the date icon jumps to a day; the right-edge scrubber scrolls quickly.
 - Settings: dark/light phone and WhatsApp/iMessage/neutral bubbles.
 - AI-assist is off by default. When enabled and clicked, up to 25 ambiguous messages (each with ≤6 candidate excerpts) are sent to the Anthropic API with your key; the key lives only in localStorage. This is the app's only network call.
+- With AI-assist enabled, optionally generate a conversation overview covering key topics, relationship tone, notable dates, and recurring themes. This also sends excerpts to Anthropic only after the user clicks the summary action.

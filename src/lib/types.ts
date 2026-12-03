@@ -55,6 +55,13 @@ export interface Bookmark {
   updatedAt: number
 }
 
+export interface TimelineMarker {
+  label: string
+  ts: number
+  messageKey: string
+  updatedAt: number
+}
+
 export interface SavedChat {
   id: string
   name: string
